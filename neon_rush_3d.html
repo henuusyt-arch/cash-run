@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>NEON RUSH — 3D Racing</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
+  html, body { margin:0; width:100%; height:100%; overflow:hidden; background:#070b14; font-family:Inter,system-ui,Arial,sans-serif; touch-action:none; }
+  canvas { display:block; }
+  #hud { position:fixed; inset:0; pointer-events:none; color:white; }
+  .top { position:absolute; top:max(16px,env(safe-area-inset-top)); left:16px; right:16px; display:flex; justify-content:space-between; align-items:flex-start; gap:10px; }
+  .brand { font-weight:900; letter-spacing:.18em; font-size:12px; color:#8eeaff; text-shadow:0 0 18px #00c8ff; }
+  .panel { background:linear-gradient(135deg,rgba(8,18,35,.78),rgba(8,12,25,.5)); border:1px solid rgba(117,220,255,.25); border-radius:14px; padding:10px 14px; backdrop-filter:blur(12px); box-shadow:0 8px 30px #0005; }
+  .speed { text-align:right; min-width:106px; }
+  #speed { font-size:32px; font-weight:900; line-height:1; font-variant-numeric:tabular-nums; }
+  .unit { font-size:10px; letter-spacing:.2em; color:#8ca9bd; }
+  .stats { position:absolute; left:16px; top:62px; display:flex; gap:8px; }
+  .stat { font-size:11px; color:#a9c2d5; }
+  .stat b { color:#fff; font-size:14px; display:block; margin-top:3px; }
+  #message { position:absolute; top:22%; left:50%; transform:translateX(-50%); text-align:center; font-size:12px; letter-spacing:.22em; color:#c8f7ff; text-shadow:0 0 15px #00bfff; opacity:.9; white-space:nowrap; }
+  #controls { position:fixed; inset:auto 0 max(18px,env(safe-area-inset-bottom)) 0; display:flex; justify-content:space-between; align-items:end; padding:0 18px; pointer-events:none; }
+  .cluster { display:flex; gap:12px; align-items:end; pointer-events:auto; }
+  .control { width:68px; height:68px; border-radius:20px; border:1px solid #8ceaff88; color:#eafaff; background:linear-gradient(145deg,#163b58dd,#091729dd); box-shadow:inset 0 1px 0 #ffffff30,0 8px 24px #0008,0 0 18px #00bfff22; font-size:25px; font-weight:800; display:grid; place-items:center; touch-action:none; outline:none; }
+  .control:active, .control.down { background:linear-gradient(145deg,#087da0,#12304b); box-shadow:0 0 24px #00cfff88,inset 0 0 12px #fff3; transform:scale(.96); }
+  .pedal { width:76px; height:86px; border-radius:18px; font-size:12px; letter-spacing:.1em; }
+  #brake { border-color:#ff8b8b88; background:linear-gradient(145deg,#52252ddd,#25101ddd); }
+  #gas { border-color:#83ffc188; background:linear-gradient(145deg,#14543ddd,#0b241ddd); }
+  #hint { position:absolute; bottom:116px; left:50%; transform:translateX(-50%); color:#a6c4d6; font-size:10px; letter-spacing:.12em; white-space:nowrap; opacity:.7; }
+  #start { position:fixed; inset:0; display:grid; place-items:center; background:radial-gradient(ellipse at center,rgba(12,35,57,.58),rgba(3,7,15,.88)); z-index:5; }
+  .start-card { width:min(88vw,390px); padding:28px 24px; text-align:center; border:1px solid #65dfff55; border-radius:24px; background:linear-gradient(145deg,#10253bdc,#080e1cdd); box-shadow:0 20px 80px #000b,0 0 45px #00bfff22; }
+  .start-card h1 { margin:0; font-size:32px; letter-spacing:.12em; font-weight:950; background:linear-gradient(90deg,#fff,#65eaff); color:transparent; background-clip:text; }
+  .start-card p { color:#a8c3d7; font-size:13px; line-height:1.55; margin:12px 0 22px; }
+  #play { border:0; border-radius:13px; padding:14px 30px; color:#04121d; font-weight:900; letter-spacing:.16em; background:linear-gradient(90deg,#70f1ff,#62ffbd); box-shadow:0 0 28px #00d9ff55; font-size:13px; }
+  @media (min-width:800px) { .control { width:76px;height:76px; } .pedal{height:92px;width:86px;} #hint{bottom:125px;} }
+</style>
+</head>
+<body>
+<div id="hud">
+  <div class="top">
+    <div><div class="brand">NEON / RUSH</div></div>
+    <div class="panel speed"><div id="speed">000</div><div class="unit">KM/H</div></div>
+  </div>
+  <div class="stats">
+    <div class="panel stat">КРУГ<b id="lap">01 / 03</b></div>
+    <div class="panel stat">ВРЕМЯ<b id="time">00:00.0</b></div>
+  </div>
+  <div id="message">НАЙДИ СВОЮ ТРАЕКТОРИЮ</div>
+  <div id="hint">A / D ИЛИ ← → · W / ↑ ГАЗ · S / ↓ ТОРМОЗ</div>
+</div>
+<div id="controls">
+  <div class="cluster">
+    <button class="control" id="left" aria-label="Влево">◀</button>
+    <button class="control" id="right" aria-label="Вправо">▶</button>
+  </div>
+  <div class="cluster">
+    <button class="control pedal" id="brake">ТОРМОЗ</button>
+    <button class="control pedal" id="gas">ГАЗ</button>
+  </div>
+</div>
+<div id="start">
+  <div class="start-card">
+    <h1>NEON RUSH</h1>
+    <p>Ночная трасса, спортивный автомобиль и физика с заносами и столкновениями.<br>Игра адаптирована для телефона.</p>
+    <button id="play">НАЧАТЬ ГОНКУ</button>
+  </div>
+</div>
+<script>
+(() => {
+  const button = document.getElementById('play');
+  const message = document.querySelector('.start-card p');
+  button.addEventListener('click', () => {
+    button.textContent = 'ЗАГРУЗКА...';
+    setTimeout(() => {
+      if (!window.__neonRushStarted) {
+        button.textContent = 'НЕ УДАЛОСЬ ЗАГРУЗИТЬ';
+        message.textContent = 'Не удалось загрузить 3D-движок. Открой этот HTML-файл в Safari или Chrome при включённом интернете.';
+      }
+    }, 3500);
+  });
+})();
+</script>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x07101d);
+scene.fog = new THREE.Fog(0x07101d, 65, 230);
+const camera = new THREE.PerspectiveCamera(68, innerWidth/innerHeight, .1, 500);
+const renderer = new THREE.WebGLRenderer({antialias:true, powerPreference:'high-performance'});
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.8));
+renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.15;
+document.body.appendChild(renderer.domElement);
+
+scene.add(new THREE.HemisphereLight(0x9bdcff,0x18202b,1.35));
+const sun = new THREE.DirectionalLight(0xe4f4ff,2.1);
+sun.position.set(-25,45,20); sun.castShadow=true; sun.shadow.mapSize.set(2048,2048);
+sun.shadow.camera.left=-100; sun.shadow.camera.right=100; sun.shadow.camera.top=100; sun.shadow.camera.bottom=-100;
+scene.add(sun);
+const fill = new THREE.PointLight(0x00bfff,35,100); fill.position.set(0,12,0); scene.add(fill);
+
+const mat=(color,rough=.7,metal=0)=>new THREE.MeshStandardMaterial({color,roughness:rough,metalness:metal});
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(500,500),mat(0x101b22,1)); ground.rotation.x=-Math.PI/2; ground.position.y=-.16; ground.receiveShadow=true; scene.add(ground);
+
+// Closed oval circuit
+const rx=42, rz=66, roadW=17;
+function pathPoint(t, extra=0){ return new THREE.Vector3((rx+extra)*Math.sin(t),0,(rz+extra)*Math.cos(t)); }
+const points=[];
+for(let i=0;i<240;i++) points.push(pathPoint(i/240*Math.PI*2));
+const curve=new THREE.CatmullRomCurve3(points,true,'centripetal');
+const roadGeo=new THREE.BufferGeometry();
+const verts=[], uvs=[], inds=[];
+const N=360;
+for(let i=0;i<=N;i++){
+  const t=i/N*Math.PI*2, p=pathPoint(t), tangent=new THREE.Vector3(rx*Math.cos(t),0,-rz*Math.sin(t)).normalize();
+  const side=new THREE.Vector3(-tangent.z,0,tangent.x);
+  for(const s of [-1,1]){const v=p.clone().addScaledVector(side,s*roadW/2); verts.push(v.x,.015,v.z); uvs.push(i/N,s>0?1:0);}
+  if(i<N){const a=i*2; inds.push(a,a+1,a+2,a+1,a+3,a+2);}
+}
+roadGeo.setAttribute('position',new THREE.Float32BufferAttribute(verts,3)); roadGeo.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2)); roadGeo.setIndex(inds); roadGeo.computeVertexNormals();
+const road=new THREE.Mesh(roadGeo,mat(0x252d36,.92)); road.receiveShadow=true; scene.add(road);
+
+// Road markings and edge rails
+const lineMat=new THREE.MeshBasicMaterial({color:0xd9e8ed});
+const cyanMat=new THREE.MeshStandardMaterial({color:0x00cfff,emissive:0x007b9e,emissiveIntensity:1.8});
+const redMat=new THREE.MeshStandardMaterial({color:0xff385e,emissive:0x8c0926,emissiveIntensity:1.1});
+for(let i=0;i<180;i++){
+  const t=i/180*Math.PI*2, p=pathPoint(t), tan=new THREE.Vector3(rx*Math.cos(t),0,-rz*Math.sin(t)).normalize();
+  const side=new THREE.Vector3(-tan.z,0,tan.x);
+  const dash=new THREE.Mesh(new THREE.BoxGeometry(.22,.035,2.1),lineMat);
+  dash.position.copy(p).add(new THREE.Vector3(0,.06,0)); dash.rotation.y=Math.atan2(tan.x,tan.z); scene.add(dash);
+  for(const s of [-1,1]){
+    const rail=new THREE.Mesh(new THREE.BoxGeometry(.45,.7,1.25), (i%2?cyanMat:redMat));
+    rail.position.copy(p).addScaledVector(side,s*(roadW/2+.65)); rail.position.y=.38; rail.rotation.y=Math.atan2(tan.x,tan.z); rail.castShadow=true; scene.add(rail);
+  }
+}
+
+// scenery: trees, light pylons, rocks
+const trunkMat=mat(0x40352c), leafMat=mat(0x123b3b), rockMat=mat(0x263746);
+for(let i=0;i<130;i++){
+ const t=(i/130)*Math.PI*2, side=i%2?1:-1, p=pathPoint(t,roadW/2+7+Math.random()*18);
+ const h=2.2+Math.random()*3;
+ const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.18,.28,h,7),trunkMat); trunk.position.set(p.x,h/2,p.z); trunk.castShadow=true; scene.add(trunk);
+ const crown=new THREE.Mesh(new THREE.ConeGeometry(1.3+Math.random(),3.4+Math.random()*2,7),leafMat); crown.position.set(p.x,h+1.5,p.z); crown.castShadow=true; scene.add(crown);
+}
+for(let i=0;i<36;i++){
+ const t=i/36*Math.PI*2,p=pathPoint(t,roadW/2+4);
+ const pole=new THREE.Mesh(new THREE.CylinderGeometry(.08,.12,7,8),mat(0x647888,.4,.7)); pole.position.set(p.x,3.5,p.z); scene.add(pole);
+ const lamp=new THREE.PointLight(0x28cfff,18,20); lamp.position.set(p.x,6.8,p.z); scene.add(lamp);
+ const bulb=new THREE.Mesh(new THREE.SphereGeometry(.22,12,8),new THREE.MeshBasicMaterial({color:0x8af3ff})); bulb.position.copy(lamp.position); scene.add(bulb);
+}
+
+// Car group, front points toward local +Z
+const car=new THREE.Group(); scene.add(car);
+const bodyMat=new THREE.MeshStandardMaterial({color:0x087fae,metalness:.78,roughness:.22});
+const darkMat=mat(0x09131d,.22,.55), glassMat=new THREE.MeshPhysicalMaterial({color:0x102c42,metalness:.4,roughness:.08,transparent:true,opacity:.88});
+const body=new THREE.Mesh(new THREE.BoxGeometry(2.15,.62,4.25),bodyMat); body.position.y=.82; body.castShadow=true; car.add(body);
+const hood=new THREE.Mesh(new THREE.BoxGeometry(1.95,.18,1.2),bodyMat); hood.position.set(0,1.13,1.28); car.add(hood);
+const cabin=new THREE.Mesh(new THREE.BoxGeometry(1.62,.72,1.85),glassMat); cabin.position.set(0,1.42,-.25); cabin.castShadow=true; car.add(cabin);
+const roof=new THREE.Mesh(new THREE.BoxGeometry(1.55,.12,1.45),darkMat); roof.position.set(0,1.82,-.25); car.add(roof);
+const spoiler=new THREE.Mesh(new THREE.BoxGeometry(2.05,.1,.35),darkMat); spoiler.position.set(0,1.48,-1.85); car.add(spoiler);
+for(const x of [-.78,.78]){
+ const head=new THREE.Mesh(new THREE.BoxGeometry(.42,.12,.08),new THREE.MeshBasicMaterial({color:0xb8f7ff})); head.position.set(x,.85,2.14); car.add(head);
+ const tail=new THREE.Mesh(new THREE.BoxGeometry(.48,.13,.08),new THREE.MeshBasicMaterial({color:0xff193e})); tail.position.set(x,.86,-2.14); car.add(tail);
+}
+const wheels=[];
+for(const x of [-1.12,1.12]) for(const z of [-1.35,1.35]){
+ const pivot=new THREE.Group(); pivot.position.set(x,.52,z); car.add(pivot);
+ const tire=new THREE.Mesh(new THREE.CylinderGeometry(.43,.43,.28,20),darkMat); tire.rotation.z=Math.PI/2; tire.castShadow=true; pivot.add(tire);
+ const hub=new THREE.Mesh(new THREE.CylinderGeometry(.22,.22,.3,12),mat(0x9eabb6,.3,.85)); hub.rotation.z=Math.PI/2; pivot.add(hub); wheels.push({pivot,front:z>0});
+}
+const shadow=new THREE.Mesh(new THREE.CircleGeometry(1.6,24),new THREE.MeshBasicMaterial({color:0x000000,transparent:true,opacity:.35})); shadow.rotation.x=-Math.PI/2; shadow.scale.set(1,1.8,1); shadow.position.y=.02; car.add(shadow);
+
+// Track props and start line
+const startLine=new THREE.Mesh(new THREE.BoxGeometry(roadW,.025,.8),new THREE.MeshBasicMaterial({color:0xffffff})); startLine.position.set(0,.08,rz); scene.add(startLine);
+for(let i=0;i<12;i++){
+ const tile=new THREE.Mesh(new THREE.BoxGeometry(roadW/12,.035,.85),new THREE.MeshBasicMaterial({color:i%2?0x111820:0xffffff}));
+ tile.position.set(-roadW/2+(i+.5)*roadW/12,.1,rz); scene.add(tile);
+}
+
+let pos=new THREE.Vector3(0,0,rz-7), heading=Math.PI, velocity=0, lateral=0, steer=0, elapsed=0, started=false, last=performance.now();
+let lap=1, previousAngle=0, angleAccum=0;
+const input={left:false,right:false,gas:false,brake:false};
+function bindHold(id,key){
+ const el=document.getElementById(id);
+ const on=(e)=>{e.preventDefault();input[key]=true;el.classList.add('down');};
+ const off=(e)=>{e.preventDefault();input[key]=false;el.classList.remove('down');};
+ el.addEventListener('pointerdown',on); ['pointerup','pointercancel','pointerleave'].forEach(ev=>el.addEventListener(ev,off));
+}
+bindHold('left','left'); bindHold('right','right'); bindHold('gas','gas'); bindHold('brake','brake');
+addEventListener('keydown',e=>{if(['ArrowLeft','a','A'].includes(e.key))input.left=true;if(['ArrowRight','d','D'].includes(e.key))input.right=true;if(['ArrowUp','w','W'].includes(e.key))input.gas=true;if(['ArrowDown','s','S',' '].includes(e.key))input.brake=true;});
+addEventListener('keyup',e=>{if(['ArrowLeft','a','A'].includes(e.key))input.left=false;if(['ArrowRight','d','D'].includes(e.key))input.right=false;if(['ArrowUp','w','W'].includes(e.key))input.gas=false;if(['ArrowDown','s','S',' '].includes(e.key))input.brake=false;});
+document.getElementById('play').addEventListener('click',()=>{document.getElementById('start').style.display='none';started=true;window.__neonRushStarted=true;last=performance.now();});
+function angleAround(p){return Math.atan2(p.x/rx,p.z/rz);}
+function wrap(a){while(a>Math.PI)a-=Math.PI*2;while(a< -Math.PI)a+=Math.PI*2;return a;}
+function animate(now){
+ requestAnimationFrame(animate);
+ const dt=Math.min((now-last)/1000,.04); last=now;
+ if(started){
+  elapsed+=dt;
+  const throttle=input.gas?1:0, braking=input.brake?1:0;
+  const speedAbs=Math.abs(velocity);
+  const steerInput=(input.left?-1:0)+(input.right?1:0);
+  steer=THREE.MathUtils.damp(steer,steerInput,8,dt);
+  // Arcade-sim physics: traction, drag, braking and speed-sensitive steering
+  velocity += throttle*23*dt;
+  velocity -= Math.sign(velocity)*braking*34*dt;
+  velocity -= velocity* (0.55+speedAbs*.012)*dt;
+  velocity=THREE.MathUtils.clamp(velocity,-9,58);
+  const steerStrength=THREE.MathUtils.clamp(speedAbs/12,.18,1.15);
+  heading += steer*steerStrength*1.25*dt*Math.sign(velocity||1);
+  const forward=new THREE.Vector3(Math.sin(heading),0,Math.cos(heading));
+  const right=new THREE.Vector3(forward.z,0,-forward.x);
+  const desired=forward.clone().multiplyScalar(velocity);
+  // Lateral momentum decays gradually, giving controllable drift
+  lateral += -steer*speedAbs*.72*dt;
+  lateral *= Math.exp(-2.8*dt);
+  const motion=desired.addScaledVector(right,lateral);
+  pos.addScaledVector(motion,dt);
+  // Collision against oval track boundaries: push car back and damp velocity
+  const normalized=Math.sqrt((pos.x/rx)**2+(pos.z/rz)**2);
+  const radial=normalized-1;
+  const maxRad=roadW/(2*Math.min(rx,rz));
+  if(Math.abs(radial)>maxRad*.82){
+    const clamped=THREE.MathUtils.clamp(radial,-maxRad*.82,maxRad*.82);
+    pos.x=(pos.x/normalized)*(1+clamped); pos.z=(pos.z/normalized)*(1+clamped);
+    velocity *= -.28; lateral *= -.35;
+    document.getElementById('message').textContent='СТОЛКНОВЕНИЕ · СКОРОСТЬ СБРОШЕНА';
+  } else if(speedAbs>5) document.getElementById('message').textContent='ДЕРЖИ ТРАЕКТОРИЮ';
+  // Recover gently if far off track
+  if(normalized>1.45){pos.lerp(pathPoint(Math.atan2(pos.x/rx,pos.z/rz)),.025);velocity*=.97;}
+  car.position.set(pos.x,0,pos.z);
+  car.rotation.y=heading;
+  wheels.forEach(w=>{if(w.front)w.pivot.rotation.y=steer*.42;});
+  wheels.forEach(w=>{w.pivot.children[0].rotation.x-=velocity*dt*1.7;});
+  // Lap tracking
+  const a=Math.atan2(pos.x/rx,pos.z/rz), da=wrap(a-previousAngle); angleAccum+=da; previousAngle=a;
+  if(Math.abs(angleAccum)>Math.PI*2){lap=Math.min(3,lap+1);angleAccum=0;}
+  document.getElementById('lap').textContent=String(lap).padStart(2,'0')+' / 03';
+  const s=Math.round(speedAbs*3.6);document.getElementById('speed').textContent=String(s).padStart(3,'0');
+  const mm=Math.floor(elapsed/60),ss=(elapsed%60).toFixed(1).padStart(4,'0');
+  document.getElementById('time').textContent=String(mm).padStart(2,'0')+':'+ss;
+ }
+ // Chase camera with smooth follow and a slight speed pullback
+ const forward=new THREE.Vector3(Math.sin(heading),0,Math.cos(heading));
+ const target=car.position.clone().add(new THREE.Vector3(0,1.4,0));
+ const desiredCam=car.position.clone().addScaledVector(forward,-9.5-speedAbsSafe()*0.07).add(new THREE.Vector3(0,5.1,0));
+ camera.position.lerp(desiredCam,1-Math.exp(-4.5*(dt||.016)));
+ camera.lookAt(target.clone().addScaledVector(forward,3.4));
+ renderer.render(scene,camera);
+}
+function speedAbsSafe(){return Math.abs(velocity);}
+requestAnimationFrame(animate);
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
+</script>
+</body>
+</html>
